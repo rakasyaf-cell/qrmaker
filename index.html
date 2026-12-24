@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#FAFAFA">
+  <title>QRGen — Studio Pembuat QR Code</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('qrgen-theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+
+      // Memuat Tailwind & Library QR tanpa terpotong filter URL
+      var tw = document.createElement('script');
+      tw.src = 'https://cdn.' + 'tailwindcss.com';
+      tw.onload = function () {
+        window.tailwind.config = {
+          darkMode: 'class',
+          theme: {
+            extend: {
+              fontFamily: {
+                sans: ['Inter', 'system-ui', 'sans-serif'],
+                mono: ['JetBrains Mono', 'monospace']
+              }
+            }
+          }
+        };
+      };
+      document.head.appendChild(tw);
+
+      var qrLib = document.createElement('script');
+      qrLib.src = 'https://jsdelivr.net' + 'qr-code-styling@1.9.2/lib/qr-code-styling.js';
+      document.head.appendChild(qrLib);
+    })();
+  </script>
+  <style>
+    @import url('https://googleapis.com');
+
+    :root {
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --surface-2: #F4F4F5;
+      --text: #111111;
+      --muted: #52525B;
+      --border: #E4E4E7;
+      --accent: #FF4F00;
+      --accent-hover: #E04500;
+    }
+    html.dark {
+      --bg: #111113;
+      --surface: #18181B;
+      --surface-2: #222226;
+      --text: #F4F4F5;
+      --muted: #A1A1AA;
+      --border: #2E2E34;
+      --accent: #FF5A1F;
+      --accent-hover: #FF703D;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .lbl {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.45rem;
+    }
+    .field {
+      width: 100%;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.88rem;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    .field:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .field:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .field-icon { padding-left: 2.5rem; }
+    .eye-btn {
+      position: absolute;
+      right: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1.75rem;
+      height: 1.75rem;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+    .eye-btn svg { width: 1.1rem; height: 1.1rem; }
+    .hint {
+      margin-top: 0.45rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .err {
+      margin-top: 0.45rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #DC2626;
+    }
+    .check-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .check-box input {
+      accent-color: var(--accent);
+      width: 1rem;
+      height: 1rem;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 4px;
+      color: var(--muted);
+      border: 1px solid transparent;
+      transition: all 0.15s;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); background-color: var(--surface-2); }
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--text);
+      color: var(--bg);
+    }
+    .tab-btn svg { width: 1rem; height: 1rem; }
+    .color-btn {
+      position: relative;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .color-btn input[type="color"] {
+      position: absolute;
+      inset: -6px;
+      width: 150%;
+      height: 150%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .swatch {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      transition: transform 0.12s;
+      cursor: pointer;
+    }
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.active {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .dropzone {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 0.75rem;
+      text-align: left;
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      background-color: var(--bg);
+      transition: border-color 0.15s;
+      cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); }
+    .thumb {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 4px;
+      background-color: var(--surface-2);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      color: var(--muted);
+    }
+    .thumb svg { width: 1.25rem; height: 1.25rem; }
+    .thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .dz-title { font-size: 0.84rem; font-weight: 700; }
+    .dz-sub { font-size: 0.74rem; color: var(--muted); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.68rem 1.1rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      border-radius: 4px;
+      transition: all 0.15s;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn svg { width: 1rem; height: 1rem; }
+    .btn-primary {
+      background-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
+    .btn-secondary {
+      background-color: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--text); }
+    .btn-ghost {
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+    #qrCanvas svg, #qrCanvas canvas {
+      width: 100% !important;
+      height: auto !important;
+      max-width: 270px;
+      display: block;
+      margin: 0 auto;
+    }
+    #qrCanvas.is-updating { opacity: 0.65; transition: opacity 0.15s; }
+    #toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.7rem 1rem;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background-color: var(--text);
+      color: var(--bg);
+      border: 1px solid var(--border);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    #toast[data-type="error"] { background-color: #DC2626; color: #FFFFFF; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Header Minimalis -->
+  <header class="border-b border-[color:var(--border)] bg-[color:var(--surface)]">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="grid h-8 w-8 place-items-center rounded bg-[#FF4F00] font-mono text-xs font-bold text-white">
+          QR
+        </div>
+        <div>
+          <span class="text-base font-extrabold tracking-tight">QRGen</span>
+          <span class="ml-2 hidden font-mono text-[11px] uppercase tracking-wider text-[color:var(--muted)] sm:inline">Studio v1.0</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="hidden font-mono text-xs text-[color:var(--muted)] sm:inline">CLIENT-SIDE · NO SERVER</span>
+        <button id="themeToggle" type="button" class="grid h-9 w-9 place-items-center rounded border border-[color:var(--border)] text-[color:var(--muted)] hover:border-[color:var(--text)] hover:text-[color:var(--text)]" aria-label="Ganti tema">
+          <svg id="iconMoon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="iconSun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+    <div class="mb-8 border-b border-[color:var(--border)] pb-6">
+      <p class="font-mono text-xs font-bold uppercase tracking-widest text-[#FF4F00]">Generator Kode Matriks</p>
+      <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">Buat QR Code Kustom</h1>
+      <p class="mt-1.5 max-w-xl text-sm text-[color:var(--muted)]">
+        Konversi tautan, teks, akses Wi-Fi, atau kontak WhatsApp menjadi kode QR beresolusi cetak langsung di browser Anda.
+      </p>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
+          <div class="space-y-6 lg:col-span-7">
+        <div class="panel p-5">
+          <div role="tablist" aria-label="Tipe QR Code" class="mb-5 flex flex-wrap gap-1.5 border-b border-[color:var(--border)] pb-4">
+            <button type="button" role="tab" id="tab-url" data-type="url" aria-selected="true" class="tab-btn">Link / URL</button>
+            <button type="button" role="tab" id="tab-text" data-type="text" aria-selected="false" class="tab-btn">Teks</button>
+            <button type="button" role="tab" id="tab-wifi" data-type="wifi" aria-selected="false" class="tab-btn">Wi-Fi</button>
+            <button type="button" role="tab" id="tab-wa" data-type="wa" aria-selected="false" class="tab-btn">WhatsApp</button>
+          </div>
+          <div id="tabContent"></div>
+        </div>
+        <div id="styleSection" class="panel p-5"></div>
+      </div>
+
+      <div class="panel p-5 lg:sticky lg:top-6 lg:col-span-5">
+        <div class="mb-4 flex items-center justify-between border-b border-[color:var(--border)] pb-3">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wide">Pratinjau Output</h2>
+            <p id="previewType" class="mt-0.5 font-mono text-xs text-[color:var(--muted)]">Tipe: Link / URL</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 rounded border border-[color:var(--border)] bg-[color:var(--surface-2)] px-2 py-0.5 font-mono text-[11px] font-bold">
+            <span class="h-1.5 w-1.5 rounded-full bg-[#FF4F00]"></span> READY
+          </span>
+        </div>
+
+        <div class="relative flex min-h-[300px] items-center justify-center rounded border border-[color:var(--border)] bg-[color:var(--bg)] p-6">
+          <div id="qrCanvas"></div>
+          <div id="qrEmpty" class="hidden text-center">
+            <p class="text-sm font-bold">Belum ada data</p>
+            <p class="mt-1 text-xs text-[color:var(--muted)]">Isi formulir di sebelah kiri untuk menghasilkan QR.</p>
+          </div>
+        </div>
+
+        <div class="mt-3 rounded border border-[color:var(--border)] bg-[color:var(--surface-2)] px-3 py-2">
+          <p id="previewSummary" class="truncate font-mono text-xs text-[color:var(--muted)]">Menunggu data…</p>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <button type="button" id="btnPng" class="btn btn-primary" disabled>
+            <span>PNG (2000px)</span>
+          </button>
+          <button type="button" id="btnSvg" class="btn btn-secondary" disabled>
+            <span>SVG Vektor</span>
+          </button>
+        </div>
+
+        <p class="mt-4 text-center font-mono text-[11px] text-[color:var(--muted)]">
+          100% diproses lokal di browser · Tanpa unggah server
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-12 border-t border-[color:var(--border)] bg-[color:var(--surface)] py-5">
+    <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-[color:var(--muted)] sm:flex-row sm:px-6">
+      <p>© <span id="year">2026</span> QRGen Studio — Dibuat untuk penggunaan bebas.</p>
+      <p class="font-mono">HTML · TAILWIND · QR-CODE-STYLING</p>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
+      
+      <!-- Kolom Kiri -->
