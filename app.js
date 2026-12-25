@@ -739,11 +739,43 @@
     var btn = $('themeToggle');
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     applyTheme(document.documentElement.classList.contains('dark'));
-    if (btn) {
+        if (btn) {
       btn.addEventListener('click', function () {
         var dark = !document.documentElement.classList.contains('dark');
-        applyTheme(dark);
-        try { localStorage.setItem('qrgen-theme', dark ? 'dark' : 'light'); } catch (e) { /* abaikan */ }
+        var update = function () {
+          applyTheme(dark);
+          try { localStorage.setItem('qrgen-theme', dark ? 'dark' : 'light'); } catch (e) { /* abaikan */ }
+        };
+
+        if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          update();
+          return;
+        }
+
+        var rect = btn.getBoundingClientRect();
+        var x = rect.left + rect.width / 2;
+        var y = rect.top + rect.height / 2;
+        var endRadius = Math.hypot(
+          Math.max(x, window.innerWidth - x),
+          Math.max(y, window.innerHeight - y)
+        );
+
+        var transition = document.startViewTransition(update);
+        transition.ready.then(function () {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                'circle(0px at ' + x + 'px ' + y + 'px)',
+                'circle(' + endRadius + 'px at ' + x + 'px ' + y + 'px)'
+              ]
+            },
+            {
+              duration: 500,
+              easing: 'ease-in-out',
+              pseudoElement: '::view-transition-new(root)'
+            }
+          );
+        });
       });
     }
     if (mq) {
