@@ -315,6 +315,25 @@
     html[data-theme="dark"] .tab-btn[aria-selected="true"] {
       color: #18181b !important;
     }
+        /* Animasi transisi halus saat ganti Light <-> Dark Mode */
+    body,
+    .panel,
+    input,
+    select,
+    textarea,
+    button,
+    header,
+    footer,
+    [role="tablist"] {
+      transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    #tabGlider {
+      transition: transform 0.32s cubic-bezier(0.25, 1, 0.5, 1),
+                  width 0.32s cubic-bezier(0.25, 1, 0.5, 1),
+                  height 0.32s cubic-bezier(0.25, 1, 0.5, 1),
+                  background-color 0.35s ease;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
