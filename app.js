@@ -248,6 +248,24 @@
         '</div>' +
       '</div>';
   }
+  /* ---------- Penggeser kotak tab ---------- */
+  function moveTabGlider() {
+    var activeBtn = document.querySelector('.tab-btn[aria-selected="true"]');
+    if (!activeBtn || !activeBtn.parentElement) return;
+
+    var tabList = activeBtn.parentElement;
+    var glider = $('tabGlider');
+  
+    if (!glider) {
+      glider = document.createElement('div');
+      glider.id = 'tabGlider';
+      glider.setAttribute('aria-hidden', 'true');
+      tabList.insertBefore(glider, tabList.firstChild);
+    }
+
+    glider.style.width = activeBtn.offsetWidth + 'px';
+    glider.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+  }
 
   /* ---------- Render tab aktif ---------- */
   function renderTab() {
@@ -255,6 +273,7 @@
       b.setAttribute('aria-selected', b.getAttribute('data-type') === state.type ? 'true' : 'false');
       b.tabIndex = b.getAttribute('data-type') === state.type ? 0 : -1;
     });
+        moveTabGlider();
     $('tabContent').innerHTML = TABS[state.type]();
     $('previewType').textContent = 'Tipe: ' + TYPE_NAMES[state.type];
 
