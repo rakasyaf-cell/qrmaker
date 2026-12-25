@@ -263,8 +263,9 @@
       tabList.insertBefore(glider, tabList.firstChild);
     }
 
-    glider.style.width = activeBtn.offsetWidth + 'px';
-    glider.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+        glider.style.width = activeBtn.offsetWidth + 'px';
+    glider.style.height = activeBtn.offsetHeight + 'px';
+    glider.style.transform = 'translate(' + activeBtn.offsetLeft + 'px, ' + activeBtn.offsetTop + 'px)';
   }
 
   /* ---------- Render tab aktif ---------- */
